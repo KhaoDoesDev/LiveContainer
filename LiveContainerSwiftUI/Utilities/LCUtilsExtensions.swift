@@ -254,7 +254,10 @@ extension LCUtils {
 
             onServerMessage?("Contacting JAS at \(jasAddress)...")
             do {
-                let resp = try await requestJASJIT(address: jasAddress, bundleID: Bundle.main.bundleIdentifier, udid: groupUserDefaults.string(forKey: "LCDeviceUDID"))
+                // Attach-only with our own pid: we're the already-running
+                // process making this request, so asking JAS to launch our
+                // bundle suspended would suspend/kill the requester itself.
+                let resp = try await requestJASJIT(address: jasAddress, bundleID: Bundle.main.bundleIdentifier, pid: Int(getpid()), udid: groupUserDefaults.string(forKey: "LCDeviceUDID"))
                 onServerMessage?(resp.message ?? (resp.ok ? "JIT enabled by JAS." : "JAS failed to enable JIT."))
             } catch {
                 onServerMessage?("Failed to contact JAS: \(error)")
