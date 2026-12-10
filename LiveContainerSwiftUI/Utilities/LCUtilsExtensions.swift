@@ -252,16 +252,19 @@ extension LCUtils {
                 return false
             }
 
-            onServerMessage?("Contacting JAS at \(jasAddress)...")
-            do {
-                // Bundle mode on purpose: JAS kill-existing + relaunches us
-                // suspended, attaches, and detaches — the fresh process keeps
-                // the JIT flag and boots the guest app. Attach-only on our
-                // own pid would lose JIT when we relaunch ourselves below.
-                let resp = try await requestJASJIT(address: jasAddress, bundleID: Bundle.main.bundleIdentifier, udid: groupUserDefaults.string(forKey: "LCDeviceUDID"))
-                onServerMessage?(resp.message ?? (resp.ok ? "JIT enabled by JAS." : "JAS failed to enable JIT."))
-            } catch {
-                onServerMessage?("Failed to contact JAS: \(error)")
+            // Browser flow, like JitStreamerEBLegacy/StikDebug: opening the
+            // URL backgrounds us, so JAS can kill-existing + relaunch us
+            // suspended, attach, and detach without hanging on a foreground
+            // process that is blocked awaiting its HTTP response. The fresh
+            // process keeps the JIT flag and boots the guest app.
+            let base = jasAddress.hasSuffix("/") ? String(jasAddress.dropLast()) : jasAddress
+            var launchURLStr = "\(base)/api/jit?bundle_id=\(Bundle.main.bundleIdentifier ?? "")"
+            if let udid = groupUserDefaults.string(forKey: "LCDeviceUDID"), !udid.isEmpty {
+                launchURLStr += "&udid=\(udid)"
+            }
+            onServerMessage?("JIT acquisition will continue in the browser (JAS will relaunch LiveContainer).")
+            if let launchURL = URL(string: launchURLStr) {
+                await UIApplication.shared.open(launchURL)
             }
             return false
         } else if(jitEnabler == .SideJITServer){
