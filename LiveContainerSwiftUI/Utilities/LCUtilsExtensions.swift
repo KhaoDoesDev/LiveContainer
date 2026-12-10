@@ -211,7 +211,7 @@ extension LCUtils {
     // With a pid, JAS attaches only (app already running); without one, it
     // launches the bundle suspended and attaches. First-ever call may also
     // download/mount the DDI, hence the long timeout.
-    public static func requestJASJIT(address: String, bundleID: String? = nil, pid: Int? = nil, udid: String? = nil) async throws -> JASJITResponse {
+    static func requestJASJIT(address: String, bundleID: String? = nil, pid: Int? = nil, udid: String? = nil) async throws -> JASJITResponse {
         let base = address.hasSuffix("/") ? String(address.dropLast()) : address
         guard let url = URL(string: "\(base)/api/jit") else {
             throw NSError(domain: "JASJIT", code: -1, userInfo: [NSLocalizedDescriptionKey: "Invalid JAS address: \(address)"])
