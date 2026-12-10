@@ -207,6 +207,30 @@ extension LCUtils {
         }
     }
     
+    // POST to a JAS server (https://github.com/jkcoxson/jas) to enable JIT.
+    // With a pid, JAS attaches only (app already running); without one, it
+    // launches the bundle suspended and attaches. First-ever call may also
+    // download/mount the DDI, hence the long timeout.
+    public static func requestJASJIT(address: String, bundleID: String? = nil, pid: Int? = nil, udid: String? = nil) async throws -> JASJITResponse {
+        let base = address.hasSuffix("/") ? String(address.dropLast()) : address
+        guard let url = URL(string: "\(base)/api/jit") else {
+            throw NSError(domain: "JASJIT", code: -1, userInfo: [NSLocalizedDescriptionKey: "Invalid JAS address: \(address)"])
+        }
+        var body: [String: Any] = [:]
+        if let bundleID, !bundleID.isEmpty { body["bundle_id"] = bundleID }
+        if let pid, pid > 0 { body["pid"] = pid }
+        if let udid, !udid.isEmpty { body["udid"] = udid }
+        var request = URLRequest(url: url, timeoutInterval: 300)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (data, _) = try await URLSession.shared.data(for: request)
+        if let resp = try? JSONDecoder().decode(JASJITResponse.self, from: data) {
+            return resp
+        }
+        throw NSError(domain: "JASJIT", code: -2, userInfo: [NSLocalizedDescriptionKey: String(decoding: data, as: UTF8.self)])
+    }
+
     public static func askForJIT(withScript script: String? = nil, appName: String? = nil, classicMode: UInt = 0, onServerMessage: ((String) -> Void)? = nil) async -> Bool {
         // if LiveContainer is installed by TrollStore
         let tsPath = "\(Bundle.main.bundlePath)/../_TrollStore"
@@ -220,7 +244,23 @@ extension LCUtils {
             return false
         }
         
-        if(jitEnabler == .SideJITServer){
+        if(jitEnabler == .JAS){
+            guard
+                  let jasAddress = groupUserDefaults.string(forKey: "LCSideJITServerAddress"),
+                  !jasAddress.isEmpty else {
+                onServerMessage?("JAS address is empty. Set it in Settings > JIT (e.g. http://x.x.x.x:3002).")
+                return false
+            }
+
+            onServerMessage?("Contacting JAS at \(jasAddress)...")
+            do {
+                let resp = try await requestJASJIT(address: jasAddress, bundleID: Bundle.main.bundleIdentifier, udid: groupUserDefaults.string(forKey: "LCDeviceUDID"))
+                onServerMessage?(resp.message ?? (resp.ok ? "JIT enabled by JAS." : "JAS failed to enable JIT."))
+            } catch {
+                onServerMessage?("Failed to contact JAS: \(error)")
+            }
+            return false
+        } else if(jitEnabler == .SideJITServer){
             guard
                   let sideJITServerAddress = groupUserDefaults.string(forKey: "LCSideJITServerAddress"),
                   let deviceUDID = groupUserDefaults.string(forKey: "LCDeviceUDID"),

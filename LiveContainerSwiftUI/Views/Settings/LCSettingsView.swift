@@ -18,6 +18,7 @@ enum JITEnablerType : Int, CaseIterable, Identifiable {
     case SideStore = 4
     case StosDebug = 5
     case StosDebugLC = 6
+    case JAS = 7
     
     var displayName: String {
         switch self {
@@ -28,6 +29,7 @@ enum JITEnablerType : Int, CaseIterable, Identifiable {
         case .SideStore: "SideStore"
         case .JITStreamerEBLegacy: "JitStreamer-EB (Relaunch)"
         case .SideJITServer: "SideJITServer/JITStreamer 2.0"
+        case .JAS: "JAS"
         }
     }
 }
@@ -160,11 +162,11 @@ struct LCSettingsView: View {
                 }
                 
                 Section {
-                    if JITEnabler == .SideJITServer || JITEnabler == .JITStreamerEBLegacy {
+                    if JITEnabler == .SideJITServer || JITEnabler == .JITStreamerEBLegacy || JITEnabler == .JAS {
                         HStack {
                             Text("lc.settings.JitAddress".loc)
                             Spacer()
-                            TextField(JITEnabler == .SideJITServer ? "http://x.x.x.x:8080" : "http://[fd00::]:9172", text: $sideJITServerAddress)
+                            TextField(JITEnabler == .SideJITServer ? "http://x.x.x.x:8080" : JITEnabler == .JAS ? "http://x.x.x.x:3002" : "http://[fd00::]:9172", text: $sideJITServerAddress)
                                 .multilineTextAlignment(.trailing)
                         }
                     }

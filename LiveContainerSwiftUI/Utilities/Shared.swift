@@ -298,6 +298,12 @@ struct JITStreamerEBMountResponse : Codable {
     let error: String?
 }
 
+struct JASJITResponse : Codable {
+    let ok: Bool
+    let message: String?
+    let pid: Int?
+}
+
 
 
 extension NSNotification {

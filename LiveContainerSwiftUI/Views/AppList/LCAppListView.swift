@@ -1085,6 +1085,34 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
                 
             
             if let jitEnabler = JITEnablerType(rawValue: LCUtils.appGroupUserDefault.integer(forKey: "LCJITEnablerType")) {
+                if jitEnabler == .JAS {
+                    guard let jasAddress = LCUtils.appGroupUserDefault.string(forKey: "LCSideJITServerAddress"), !jasAddress.isEmpty else {
+                        errorInfo = "JAS address is empty. Set it in Settings > JIT (e.g. http://x.x.x.x:3002)."
+                        errorShow = true
+                        return
+                    }
+                    let udid = LCUtils.appGroupUserDefault.string(forKey: "LCDeviceUDID")
+                    Task {
+                        do {
+                            let resp = try await LCUtils.requestJASJIT(address: jasAddress, bundleID: Bundle.main.bundleIdentifier, pid: pid, udid: udid)
+                            await MainActor.run {
+                                if resp.ok {
+                                    self.jitLog += "\(resp.message ?? "JIT enabled by JAS.")\n"
+                                } else {
+                                    self.errorInfo = resp.message ?? "JAS failed to enable JIT."
+                                    self.errorShow = true
+                                }
+                            }
+                        } catch {
+                            await MainActor.run {
+                                self.errorInfo = "Failed to contact JAS: \(error)"
+                                self.errorShow = true
+                            }
+                        }
+                    }
+                    return
+                }
+
                 if jitEnabler == .StosDebug || jitEnabler == .StosDebugLC {
                     let encoded = encodedData.map { "&script=\($0)" } ?? ""
                     if jitEnabler == .StosDebugLC {
